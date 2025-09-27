@@ -1,0 +1,26 @@
+# --- Java / Spring Boot ---
+target/
+*.class
+*.jar
+*.war
+*.iml
+
+# --- Flutter / Dart ---
+build/
+.dart_tool/
+.packages
+pubspec.lock
+.flutter-plugins
+.flutter-plugins-dependencies
+
+# --- IDEs ---
+.vscode/
+.idea/
+*.swp
+
+# --- OS ---
+.DS_Store
+Thumbs.db
+
+# --- Logs ---
+*.log

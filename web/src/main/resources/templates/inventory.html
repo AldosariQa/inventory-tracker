@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title th:text="${title}"></title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+</head>
+<body class="container mt-5">
+<div class="row">
+    <div class="col-12">
+        <h1 th:text="${title}" class="text-primary"></h1>
+        <p class="lead">Manage your inventory items</p>
+    </div>
+</div>
+
+<!-- Add Item Form -->
+<div class="row mb-4">
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header">
+                <h5>Add New Item</h5>
+            </div>
+            <div class="card-body">
+                <form id="addItemForm">
+                    <div class="mb-3">
+                        <label for="itemName" class="form-label">Item Name</label>
+                        <input type="text" class="form-control" id="itemName" required>
+                    </div>
+                    <div class="mb-3">
+                        <label for="itemQuantity" class="form-label">Quantity</label>
+                        <input type="number" class="form-control" id="itemQuantity" required>
+                    </div>
+                    <div class="mb-3">
+                        <label for="itemDescription" class="form-label">Description</label>
+                        <textarea class="form-control" id="itemDescription" rows="3"></textarea>
+                    </div>
+                    <div class="mb-3">
+                        <label for="itemPrice" class="form-label">Price ($)</label>
+                        <input type="number" step="0.01" class="form-control" id="itemPrice">
+                    </div>
+                    <button type="submit" class="btn btn-primary">Add Item</button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Search -->
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header">
+                <h5>Search & Filters</h5>
+            </div>
+            <div class="card-body">
+                <div class="mb-3">
+                    <label for="searchInput" class="form-label">Search Items</label>
+                    <input type="text" class="form-control" id="searchInput" placeholder="Search by name...">
+                </div>
+                <button type="button" class="btn btn-outline-primary" onclick="searchItems()">Search</button>
+                <button type="button" class="btn btn-outline-warning" onclick="showLowStock()">Low Stock</button>
+                <button type="button" class="btn btn-outline-secondary" onclick="loadAllItems()">Show All</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Items Table -->
+<div class="row">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5>Inventory Items</h5>
+                <span id="itemCount" class="badge bg-secondary">0 items</span>
+            </div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-striped">
+                        <thead>
+                        <tr>
+                            <th>Name</th>
+                            <th>Quantity</th>
+                            <th>Description</th>
+                            <th>Price</th>
+                            <th>Actions</th>
+                        </tr>
+                        </thead>
+                        <tbody id="itemsTableBody">
+                        <!-- Items will be loaded here -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+    const API_BASE = 'http://localhost:8080/api/items';
+
+    // Load all items on page load
+    document.addEventListener('DOMContentLoaded', loadAllItems);
+
+    // Add item form handler
+    document.getElementById('addItemForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const item = {
+            name: document.getElementById('itemName').value,
+            quantity: parseInt(document.getElementById('itemQuantity').value),
+            description: document.getElementById('itemDescription').value,
+            price: parseFloat(document.getElementById('itemPrice').value) || null
+        };
+
+        try {
+            const response = await fetch(API_BASE, {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify(item)
+            });
+
+            if (response.ok) {
+                document.getElementById('addItemForm').reset();
+                loadAllItems();
+                alert('Item added successfully!');
+            }
+        } catch (error) {
+            alert('Error adding item: ' + error.message);
+        }
+    });
+
+    async function loadAllItems() {
+        try {
+            const response = await fetch(API_BASE);
+            const items = await response.json();
+            displayItems(items);
+        } catch (error) {
+            console.error('Error loading items:', error);
+        }
+    }
+
+    async function searchItems() {
+        const searchTerm = document.getElementById('searchInput').value;
+        if (!searchTerm) {
+            loadAllItems();
+            return;
+        }
+
+        try {
+            const response = await fetch(`${API_BASE}/search?name=${encodeURIComponent(searchTerm)}`);
+            const items = await response.json();
+            displayItems(items);
+        } catch (error) {
+            console.error('Error searching items:', error);
+        }
+    }
+
+    async function showLowStock() {
+        try {
+            const response = await fetch(`${API_BASE}/low-stock?threshold=10`);
+            const items = await response.json();
+            displayItems(items);
+        } catch (error) {
+            console.error('Error loading low stock items:', error);
+        }
+    }
+
+    function displayItems(items) {
+        const tbody = document.getElementById('itemsTableBody');
+        const countBadge = document.getElementById('itemCount');
+
+        countBadge.textContent = `${items.length} items`;
+
+        if (items.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="5" class="text-center">No items found</td></tr>';
+            return;
+        }
+
+        tbody.innerHTML = items.map(item => `
+                <tr>
+                    <td><strong>${item.name}</strong></td>
+                    <td>
+                        <span class="badge ${item.quantity < 10 ? 'bg-warning' : 'bg-success'}">
+                            ${item.quantity}
+                        </span>
+                    </td>
+                    <td>${item.description || '-'}</td>
+                    <td>${item.price ? '$' + item.price.toFixed(2) : '-'}</td>
+                    <td>
+                        <div class="btn-group btn-group-sm">
+                            <button class="btn btn-outline-success" onclick="adjustStock(${item.id}, 1)">+1</button>
+                            <button class="btn btn-outline-danger" onclick="adjustStock(${item.id}, -1)">-1</button>
+                            <button class="btn btn-outline-primary" onclick="editItem(${item.id})">Edit</button>
+                            <button class="btn btn-outline-danger" onclick="deleteItem(${item.id})">Delete</button>
+                        </div>
+                    </td>
+                </tr>
+            `).join('');
+    }
+
+    async function adjustStock(id, adjustment) {
+        try {
+            const response = await fetch(`${API_BASE}/${id}/adjust-stock?adjustment=${adjustment}`, {
+                method: 'POST'
+            });
+
+            if (response.ok) {
+                loadAllItems();
+            }
+        } catch (error) {
+            console.error('Error adjusting stock:', error);
+        }
+    }
+
+    async function deleteItem(id) {
+        if (!confirm('Are you sure you want to delete this item?')) return;
+
+        try {
+            const response = await fetch(`${API_BASE}/${id}`, {
+                method: 'DELETE'
+            });
+
+            if (response.ok) {
+                loadAllItems();
+            }
+        } catch (error) {
+            console.error('Error deleting item:', error);
+        }
+    }
+
+    function editItem(id) {
+        // TODO: Implement edit functionality
+        alert('Edit functionality - coming soon!');
+    }
+</script>
+</body>
+</html>

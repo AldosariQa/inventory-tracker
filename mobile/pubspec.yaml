@@ -1,0 +1,13 @@
+name: inventory_tracker_mobile
+description: Flutter mobile client for inventory tracker
+
+environment:
+  sdk: ">=3.0.0 <4.0.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  http: ^0.13.6
+
+flutter:
+  uses-material-design: true
